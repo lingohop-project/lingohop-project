@@ -1,0 +1,194 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated learner's private profile, credentials, plan tier, and learning progress.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "email": { "type": "string" },
+        "firstName": { "type": "string" },
+        "surname": { "type": "string" },
+        "nickname": { "type": "string" },
+        "phoneNumber": { "type": "string" },
+        "passcodeHash": { "type": "string" },
+        "planTier": { "type": "string", "enum": ["FREE", "PLUS", "PRO"] },
+        "totalXp": { "type": "integer" },
+        "goldCoins": { "type": "integer" },
+        "dailyStreak": { "type": "integer" },
+        "energy": { "type": "integer" },
+        "completedLessonIds": { "type": "array" },
+        "teamId": { "type": "string" },
+        "onboardingDone": { "type": "boolean" },
+        "tutorialDone": { "type": "boolean" },
+        "privateLessonsActive": { "type": "boolean" },
+        "subscriptionPriceTry": { "type": "integer" },
+        "subscriptionRenewalEpochMs": { "type": "integer" },
+        "playPurchaseToken": { "type": "string" },
+        "playOrderId": { "type": "string" },
+        "bio": { "type": "string" },
+        "avatarPresetId": { "type": "string" },
+        "youtubeUrl": { "type": "string" },
+        "instagramHandle": { "type": "string" },
+        "websiteUrl": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "email",
+        "firstName",
+        "surname",
+        "nickname",
+        "phoneNumber",
+        "planTier",
+        "totalXp",
+        "goldCoins",
+        "dailyStreak",
+        "energy",
+        "completedLessonIds",
+        "teamId",
+        "onboardingDone",
+        "tutorialDone",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public non-PII learner entry for the global leaderboard.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "nickname": { "type": "string" },
+        "planTier": { "type": "string", "enum": ["FREE", "PLUS", "PRO"] },
+        "totalXp": { "type": "integer" },
+        "dailyStreak": { "type": "integer" },
+        "teamId": { "type": "string" },
+        "avatarPresetId": { "type": "string" },
+        "youtubeUrl": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "nickname",
+        "planTier",
+        "totalXp",
+        "dailyStreak",
+        "teamId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StudyTeam": {
+      "title": "StudyTeam",
+      "description": "Collaborative study team/club supporting Free (max 3 members), Plus (59 TRY/mo, max 10 members), and Pro (119 TRY/mo, unlimited members) plans plus Club Game points.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "inviteCode": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "planTier": { "type": "string", "enum": ["FREE", "PLUS", "PRO"] },
+        "memberCount": { "type": "integer" },
+        "totalTeamXp": { "type": "integer" },
+        "clubGamesPlayed": { "type": "integer" },
+        "publicVisible": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "name",
+        "inviteCode",
+        "ownerId",
+        "planTier",
+        "memberCount",
+        "totalTeamXp",
+        "publicVisible",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TeamMember": {
+      "title": "TeamMember",
+      "description": "Membership record inside a study team/club.",
+      "type": "object",
+      "properties": {
+        "teamId": { "type": "string" },
+        "userId": { "type": "string" },
+        "nickname": { "type": "string" },
+        "planTier": { "type": "string", "enum": ["FREE", "PLUS", "PRO"] },
+        "totalXp": { "type": "integer" },
+        "clubPointsContributed": { "type": "integer" },
+        "role": { "type": "string", "enum": ["OWNER", "MEMBER"] },
+        "joinedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "teamId",
+        "userId",
+        "nickname",
+        "planTier",
+        "totalXp",
+        "role",
+        "joinedAt",
+        "updatedAt"
+      ]
+    },
+    "ForumPost": {
+      "title": "ForumPost",
+      "description": "Community forum post for feature suggestions, bug reports, and study tips.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "authorNickname": { "type": "string" },
+        "authorAvatarId": { "type": "string" },
+        "authorYoutubeUrl": { "type": "string" },
+        "category": { "type": "string", "enum": ["SUGGESTION", "BUG", "GENERAL"] },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "deviceInfo": { "type": "string" },
+        "status": { "type": "string", "enum": ["OPEN", "REVIEWING", "PLANNED", "FIXED"] },
+        "upvoteCount": { "type": "integer" },
+        "upvotedBy": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "authorNickname",
+        "authorAvatarId",
+        "category",
+        "title",
+        "body",
+        "status",
+        "upvoteCount",
+        "upvotedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only user profile with PII and learning progress."
+    },
+    "/leaderboard/{userId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Non-PII public leaderboard entries keyed by userId."
+    },
+    "/teams/{teamId}": {
+      "schema": { "$ref": "#/entities/StudyTeam" },
+      "description": "Study teams with Free (3 member cap) and Pro (unlimited) capacity."
+    },
+    "/teams/{teamId}/members/{memberId}": {
+      "schema": { "$ref": "#/entities/TeamMember" },
+      "description": "Team membership records under each team."
+    },
+    "/forumPosts/{postId}": {
+      "schema": { "$ref": "#/entities/ForumPost" },
+      "description": "Community suggestions and bug reports with author ownership and atomic self-upvotes."
+    }
+  }
+}

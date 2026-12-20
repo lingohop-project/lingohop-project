@@ -1,0 +1,6 @@
+{
+  "name": "LingoHop",
+  "description": "Fast, playful English learning app with interactive lessons, speech synthesis, and instant tactile feedback.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

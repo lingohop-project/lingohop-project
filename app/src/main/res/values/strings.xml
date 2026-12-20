@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">LingoHop</string>
+    <string name="cd_language_badge">Seçili kurs dili</string>
+    <string name="cd_streak_badge">Günlük seri</string>
+    <string name="cd_xp_badge">Toplam deneyim puanı</string>
+    <string name="cd_coins_badge">Altın paralar</string>
+    <string name="cd_hearts_badge">Kalan günlük kalp</string>
+    <string name="cd_close_lesson">Aşamadan çık</string>
+    <string name="cd_play_normal">Cümleyi normal hızda oynat</string>
+    <string name="cd_play_slow">Cümleyi yavaş oynat</string>
+    <string name="cd_mascot_welcome">LingoHop amblemi</string>
+    <string name="cd_mascot_good_job">Yıldızlı LingoHop başarı rozeti</string>
+    <string name="cd_sound_toggle">Ses efektlerini aç/kapat</string>
+    <string name="cd_refill_hearts">Kalpleri yenile</string>
+    <string name="cd_unit_back">Ünitelere dön</string>
+    <string name="cd_flip_flashcard">Bilgi kartını çevir</string>
+</resources>

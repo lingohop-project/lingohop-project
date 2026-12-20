@@ -1,0 +1,341 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidPlan(plan) {
+      return plan == 'FREE' || plan == 'PLUS' || plan == 'PRO';
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+             data.firstName is string && data.firstName.size() >= 1 && data.firstName.size() <= 50 &&
+             data.surname is string && data.surname.size() >= 1 && data.surname.size() <= 50 &&
+             data.nickname is string && data.nickname.size() >= 2 && data.nickname.size() <= 30 &&
+             data.phoneNumber is string && data.phoneNumber.size() >= 5 && data.phoneNumber.size() <= 30 &&
+             (!('passcodeHash' in data) || (data.passcodeHash is string && data.passcodeHash.size() <= 128)) &&
+             isValidPlan(data.planTier) &&
+             (!('privateLessonsActive' in data) || (data.privateLessonsActive is bool)) &&
+             data.totalXp is int && data.totalXp >= 0 &&
+             data.goldCoins is int && data.goldCoins >= 0 &&
+             data.dailyStreak is int && data.dailyStreak >= 1 &&
+             data.energy is int && data.energy >= 0 && data.energy <= 5 &&
+             data.completedLessonIds is list && data.completedLessonIds.size() <= 50 &&
+             (data.completedLessonIds.size() == 0 || data.completedLessonIds[0] is string) &&
+              data.teamId is string && data.teamId.size() <= 128 &&
+              data.onboardingDone is bool &&
+              data.tutorialDone is bool &&
+              (!('subscriptionPriceTry' in data) || (data.subscriptionPriceTry is int && (data.subscriptionPriceTry == 0 || data.subscriptionPriceTry == 15 || data.subscriptionPriceTry == 20 || data.subscriptionPriceTry == 59 || data.subscriptionPriceTry == 119))) &&
+              (!('subscriptionRenewalEpochMs' in data) || (data.subscriptionRenewalEpochMs is int && data.subscriptionRenewalEpochMs >= 0)) &&
+              (!('playPurchaseToken' in data) || (data.playPurchaseToken is string && data.playPurchaseToken.size() <= 512)) &&
+              (!('playOrderId' in data) || (data.playOrderId is string && data.playOrderId.size() <= 128)) &&
+              (!('bio' in data) || (data.bio is string && data.bio.size() <= 160)) &&
+              (!('avatarPresetId' in data) || (data.avatarPresetId is string && data.avatarPresetId.size() <= 40)) &&
+              (!('youtubeUrl' in data) || (data.youtubeUrl is string && data.youtubeUrl.size() <= 160)) &&
+              (!('instagramHandle' in data) || (data.instagramHandle is string && data.instagramHandle.size() <= 80)) &&
+              (!('websiteUrl' in data) || (data.websiteUrl is string && data.websiteUrl.size() <= 160));
+    }
+
+    function isValidLeaderboardEntry(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.nickname is string && data.nickname.size() >= 2 && data.nickname.size() <= 30 &&
+             isValidPlan(data.planTier) &&
+             data.totalXp is int && data.totalXp >= 0 &&
+             data.dailyStreak is int && data.dailyStreak >= 1 &&
+             data.teamId is string && data.teamId.size() <= 128 &&
+             (!('avatarPresetId' in data) || (data.avatarPresetId is string && data.avatarPresetId.size() <= 40)) &&
+             (!('youtubeUrl' in data) || (data.youtubeUrl is string && data.youtubeUrl.size() <= 160));
+    }
+
+    function isValidStudyTeam(data) {
+      return data.name is string && data.name.size() >= 2 && data.name.size() <= 40 &&
+             data.inviteCode is string && data.inviteCode.size() >= 4 && data.inviteCode.size() <= 12 &&
+             data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             isValidPlan(data.planTier) &&
+             data.memberCount is int && data.memberCount >= 1 &&
+             (data.planTier == 'PRO' || (data.planTier == 'PLUS' && data.memberCount <= 10) || data.memberCount <= 3) &&
+             data.totalTeamXp is int && data.totalTeamXp >= 0 &&
+             (!('clubGamesPlayed' in data) || (data.clubGamesPlayed is int && data.clubGamesPlayed >= 0)) &&
+             data.publicVisible is bool;
+    }
+
+    function isValidTeamMember(data, teamId) {
+      return data.teamId is string && data.teamId == teamId &&
+             data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.nickname is string && data.nickname.size() >= 2 && data.nickname.size() <= 30 &&
+             isValidPlan(data.planTier) &&
+             data.totalXp is int && data.totalXp >= 0 &&
+             (!('clubPointsContributed' in data) || (data.clubPointsContributed is int && data.clubPointsContributed >= 0)) &&
+             (data.role == 'OWNER' || data.role == 'MEMBER');
+    }
+
+    // 1. Owner-only Private User Profile (PII strictly isolated)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      allow create: if isValidId(userId) &&
+                       isOwner(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'email', 'firstName', 'surname', 'nickname',
+                         'phoneNumber', 'planTier', 'totalXp', 'goldCoins', 'dailyStreak',
+                         'energy', 'completedLessonIds', 'teamId', 'onboardingDone',
+                         'tutorialDone', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'email', 'firstName', 'surname', 'nickname',
+                         'phoneNumber', 'passcodeHash', 'planTier', 'privateLessonsActive', 'totalXp', 'goldCoins',
+                         'dailyStreak', 'energy', 'completedLessonIds', 'teamId',
+                         'onboardingDone', 'tutorialDone', 'subscriptionPriceTry',
+                         'subscriptionRenewalEpochMs', 'playPurchaseToken', 'playOrderId',
+                         'bio', 'avatarPresetId', 'youtubeUrl', 'instagramHandle', 'websiteUrl',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isValidId(userId) &&
+                       isOwner(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'email', 'firstName', 'surname', 'nickname', 'phoneNumber',
+                         'passcodeHash', 'planTier', 'privateLessonsActive', 'totalXp', 'goldCoins', 'dailyStreak',
+                         'energy', 'completedLessonIds', 'teamId', 'onboardingDone',
+                         'tutorialDone', 'subscriptionPriceTry', 'subscriptionRenewalEpochMs',
+                         'playPurchaseToken', 'playOrderId',
+                         'bio', 'avatarPresetId', 'youtubeUrl', 'instagramHandle', 'websiteUrl',
+                         'updatedAt'
+                       ]);
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+    }
+
+    // 2. Public Non-PII Leaderboard Entries
+    match /leaderboard/{userId} {
+      allow get: if isValidId(userId) && isSignedIn();
+      allow list: if isSignedIn() && resource.data.totalXp >= 0;
+
+      allow create: if isValidId(userId) &&
+                       isOwner(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'nickname', 'planTier', 'totalXp',
+                         'dailyStreak', 'teamId', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'nickname', 'planTier', 'totalXp',
+                         'dailyStreak', 'teamId', 'avatarPresetId', 'youtubeUrl',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidLeaderboardEntry(incoming());
+
+      allow update: if isValidId(userId) &&
+                       isOwner(userId) &&
+                       isValidLeaderboardEntry(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'nickname', 'planTier', 'totalXp', 'dailyStreak', 'teamId',
+                         'avatarPresetId', 'youtubeUrl', 'updatedAt'
+                       ]);
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+    }
+
+    // 3. Collaborative Study Teams (Free <= 3 members, Pro 20 TRY/mo unlimited)
+    match /teams/{teamId} {
+      allow get: if isValidId(teamId) && isSignedIn();
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || resource.data.publicVisible == true);
+
+      allow create: if isValidId(teamId) &&
+                       isSignedIn() &&
+                       incoming().ownerId == request.auth.uid &&
+                       incoming().memberCount == 1 &&
+                       incoming().keys().hasAll([
+                         'name', 'inviteCode', 'ownerId', 'planTier',
+                         'memberCount', 'totalTeamXp', 'publicVisible', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'name', 'inviteCode', 'ownerId', 'planTier',
+                         'memberCount', 'totalTeamXp', 'clubGamesPlayed',
+                         'publicVisible', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidStudyTeam(incoming());
+
+      allow update: if isValidId(teamId) &&
+                       isSignedIn() &&
+                       isValidStudyTeam(incoming()) &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().inviteCode == existing().inviteCode &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       (
+                         // Owner edits team name or upgrades plan to PRO
+                         (existing().ownerId == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'planTier', 'publicVisible', 'updatedAt'])) ||
+                         // Any signed-in user joins atomically (rules enforce Free <= 3, Pro unlimited!)
+                         (incoming().memberCount == existing().memberCount + 1 &&
+                          (existing().planTier == 'PRO' || (existing().planTier == 'PLUS' && incoming().memberCount <= 10) || incoming().memberCount <= 3) &&
+                          !exists(/databases/$(database)/documents/teams/$(teamId)/members/$(request.auth.uid)) &&
+                          existsAfter(/databases/$(database)/documents/teams/$(teamId)/members/$(request.auth.uid)) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['memberCount', 'totalTeamXp', 'updatedAt'])) ||
+                         // Existing member leaves atomically
+                         (incoming().memberCount == existing().memberCount - 1 &&
+                          incoming().memberCount >= 1 &&
+                          exists(/databases/$(database)/documents/teams/$(teamId)/members/$(request.auth.uid)) &&
+                          !existsAfter(/databases/$(database)/documents/teams/$(teamId)/members/$(request.auth.uid)) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['memberCount', 'totalTeamXp', 'updatedAt'])) ||
+                         // Existing member syncs XP or scores Club Game points
+                         (exists(/databases/$(database)/documents/teams/$(teamId)/members/$(request.auth.uid)) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['totalTeamXp', 'clubGamesPlayed', 'updatedAt']))
+                       );
+
+      allow delete: if isValidId(teamId) && isSignedIn() && existing().ownerId == request.auth.uid;
+
+      // 4. Team Members Subcollection
+      match /members/{memberId} {
+        allow get: if isValidId(teamId) && isValidId(memberId) && isSignedIn();
+        allow list: if isSignedIn() && resource.data.teamId == teamId;
+
+        allow create: if isValidId(teamId) && isValidId(memberId) &&
+                         isOwner(memberId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'teamId', 'userId', 'nickname', 'planTier',
+                           'totalXp', 'role', 'joinedAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'teamId', 'userId', 'nickname', 'planTier',
+                           'totalXp', 'clubPointsContributed', 'role', 'joinedAt', 'updatedAt'
+                         ]) &&
+                         incoming().joinedAt is timestamp && incoming().joinedAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidTeamMember(incoming(), teamId) &&
+                         existsAfter(/databases/$(database)/documents/teams/$(teamId)) &&
+                         (getAfter(/databases/$(database)/documents/teams/$(teamId)).data.planTier == 'PRO' ||
+                          (getAfter(/databases/$(database)/documents/teams/$(teamId)).data.planTier == 'PLUS' &&
+                           getAfter(/databases/$(database)/documents/teams/$(teamId)).data.memberCount <= 10) ||
+                          getAfter(/databases/$(database)/documents/teams/$(teamId)).data.memberCount <= 3);
+
+        allow update: if isValidId(teamId) && isValidId(memberId) &&
+                         isOwner(memberId) &&
+                         isValidTeamMember(incoming(), teamId) &&
+                         incoming().teamId == existing().teamId &&
+                         incoming().userId == existing().userId &&
+                         incoming().role == existing().role &&
+                         incoming().joinedAt == existing().joinedAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'nickname', 'planTier', 'totalXp', 'clubPointsContributed', 'updatedAt'
+                         ]);
+
+        allow delete: if isValidId(teamId) && isValidId(memberId) &&
+                         (isOwner(memberId) ||
+                          get(/databases/$(database)/documents/teams/$(teamId)).data.ownerId == request.auth.uid);
+      }
+    }
+
+    function isValidForumPost(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.authorNickname is string && data.authorNickname.size() >= 2 && data.authorNickname.size() <= 30 &&
+             data.authorAvatarId is string && data.authorAvatarId.size() >= 1 && data.authorAvatarId.size() <= 40 &&
+             (!('authorYoutubeUrl' in data) || (data.authorYoutubeUrl is string && data.authorYoutubeUrl.size() <= 160)) &&
+             data.category in ['SUGGESTION', 'BUG', 'GENERAL'] &&
+             data.title is string && data.title.size() >= 3 && data.title.size() <= 90 &&
+             data.body is string && data.body.size() >= 5 && data.body.size() <= 600 &&
+             (!('deviceInfo' in data) || (data.deviceInfo is string && data.deviceInfo.size() <= 80)) &&
+             data.status in ['OPEN', 'REVIEWING', 'PLANNED', 'FIXED'] &&
+             data.upvotedBy is list && data.upvotedBy.size() <= 200 &&
+             data.upvoteCount is int && data.upvoteCount >= 0 && data.upvoteCount == data.upvotedBy.size();
+    }
+
+    // 5. Community Forum Posts (Suggestions & Bug Reports)
+    match /forumPosts/{postId} {
+      allow get: if isValidId(postId) && isSignedIn();
+      allow list: if isSignedIn() && resource.data.category in ['SUGGESTION', 'BUG', 'GENERAL'];
+
+      allow create: if isValidId(postId) &&
+                       isSignedIn() &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'OPEN' &&
+                       incoming().upvoteCount == 0 &&
+                       incoming().upvotedBy.size() == 0 &&
+                       incoming().keys().hasAll([
+                         'userId', 'authorNickname', 'authorAvatarId', 'category',
+                         'title', 'body', 'status', 'upvoteCount', 'upvotedBy',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'authorNickname', 'authorAvatarId', 'authorYoutubeUrl',
+                         'category', 'title', 'body', 'deviceInfo', 'status',
+                         'upvoteCount', 'upvotedBy', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidForumPost(incoming());
+
+      allow update: if isValidId(postId) &&
+                       isSignedIn() &&
+                       isValidForumPost(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       (
+                         // Author updates content
+                         (existing().userId == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'category', 'title', 'body', 'deviceInfo', 'authorYoutubeUrl', 'authorAvatarId', 'updatedAt'
+                          ])) ||
+                         // Any signed-in learner toggles only their own upvote atomically
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['upvotedBy', 'upvoteCount', 'updatedAt']) &&
+                          (
+                            (!(request.auth.uid in existing().upvotedBy) &&
+                             (request.auth.uid in incoming().upvotedBy) &&
+                             incoming().upvotedBy.size() == existing().upvotedBy.size() + 1 &&
+                             incoming().upvotedBy.hasAll(existing().upvotedBy)) ||
+                            ((request.auth.uid in existing().upvotedBy) &&
+                             !(request.auth.uid in incoming().upvotedBy) &&
+                             incoming().upvotedBy.size() == existing().upvotedBy.size() - 1 &&
+                             existing().upvotedBy.hasAll(incoming().upvotedBy))
+                          ))
+                       );
+
+      allow delete: if isValidId(postId) && isOwner(existing().userId);
+    }
+  }
+}
